@@ -1,0 +1,47 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cafa-ai-sandbox-api
+    env_file:
+      - .env.example
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DOCKER_HOST: unix:///var/run/docker.sock
+    ports:
+      - "8000:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - sandbox-uploads:/data/uploads
+      - sandbox-executions:/data/executions
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: cafa-ai-sandbox-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  runtime-python-3-11:
+    image: cafa-runtime-python:3.11
+    build:
+      context: ./runtimes/python/3.11
+      dockerfile: Dockerfile
+    command: ["python", "--version"]
+    profiles: ["runtime-build"]
+
+volumes:
+  redis-data:
+  sandbox-uploads:
+  sandbox-executions:
